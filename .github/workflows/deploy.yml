@@ -19,13 +19,25 @@ jobs:
       uses: google-github-actions/auth@v2
       with:
         credentials_json: ${{ secrets.GPA_SA_KEY }}
-    - uses: "google-github-actions/setup-gcloud@v2"
+    # Genera el kubeconfig con un token ya incluido, sin gke-gcloud-auth-plugin
+    # (el plugin con la última versión de gcloud falla con
+    # "'Credentials' object has no attribute 'private_key_id'").
+    - name: Get GKE credentials
+      uses: google-github-actions/get-gke-credentials@v2
       with:
-        install_components: "gke-gcloud-auth-plugin"
+        cluster_name: ${{ env.GKE_CLUSTER }}
+        location: ${{ env.GKE_ZONE }}
 
     - name: Deploy to GKE
       run: |
-        gcloud container clusters get-credentials $GKE_CLUSTER --zone $GKE_ZONE
-        kubectl cp index.html $(kubectl get pods -l app=frontend-td-app -o jsonpath="{.items[0].metadata.name}"):/usr/share/nginx/html/index.html
+        # 1. Primero se crean/actualizan los recursos
         kubectl apply -f k8s/frontend-deployment.yml
         kubectl apply -f k8s/frontend-service.yml
+        # 2. Se espera a que los pods estén listos
+        kubectl rollout status deployment/frontend-td-app --timeout=180s
+        # 3. Y después se copia el index.html a un pod que ya existe
+        POD=$(kubectl get pods -l app=frontend-td-app --field-selector=status.phase=Running -o jsonpath="{.items[0].metadata.name}")
+        kubectl cp index.html "$POD":/usr/share/nginx/html/index.html
+        kubectl get deployment frontend-td-app
+        kubectl get service frontend-app-td-service
+        kubectl get pods -l app=frontend-td-app
