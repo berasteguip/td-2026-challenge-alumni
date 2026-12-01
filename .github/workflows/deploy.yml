@@ -6,7 +6,7 @@ on:
       - main
 
 env:
-  GKE_CLUSTER: santiago-clusters
+  GKE_CLUSTER: santiago-cluster
   GKE_ZONE: us-central1-a
 
 jobs:
