@@ -24,6 +24,8 @@ jobs:
         install_components: "gke-gcloud-auth-plugin"
 
     - name: Deploy to GKE
+      env:
+        CLOUDSDK_CONTAINER_USE_APPLICATION_DEFAULT_CREDENTIALS: true
       run: |
         gcloud container clusters get-credentials $GKE_CLUSTER --zone $GKE_ZONE
         kubectl apply -f k8s/frontend-deployment.yml
